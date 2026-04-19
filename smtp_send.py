@@ -57,11 +57,30 @@ if not response.startswith('354'):
     raise Exception('354 reply not received from DATA.')
 
 # Send message headers and body.
-message = f'From: {from_addr}\r\nTo: {to_addr}\r\nSubject: {subject}\r\n\r\n{body}'
+normalized_body = body.replace('\r\n', '\n').replace('\r', '\n')
+body_lines = normalized_body.split('\n')
+
+stuffed_lines = []
+for line in body_lines:
+    if line.startswith('.'):
+        stuffed_lines.append('.' + line)
+    else:
+        stuffed_lines.append(line)
+
+smtp_body = '\r\n'.join(stuffed_lines)
+
+message = (
+    f'From: {from_addr}\r\n'
+    f'To: {to_addr}\r\n'
+    f'Subject: {subject}\r\n'
+    f'\r\n'
+    f'{smtp_body}\r\n'
+)
 s.sendall(message.encode('utf-8'))
 
+
 # End message with a line containing only a period.
-s.sendall('\r\n.\r\n'.encode('utf-8'))
+s.sendall(b'.\r\n')
 response = s.recv(BUFFER_SIZE).decode('utf-8')
 if not response.startswith('250'):
     raise Exception('250 reply not received after message body.')
